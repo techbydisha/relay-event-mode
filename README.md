@@ -1,6 +1,7 @@
 # Event Mode for Relay: concept prototype
 
-**Live prototype:** https://techbydisha.github.io/relay-event-mode/
+**Live prototype:** https://techbydisha.github.io/relay-event-mode/  
+**Full write-up:** [event-mode-writeup.pdf](event-mode-writeup.pdf)
 
 A clickable iPhone prototype I built for Relay's *Builders and Problem Solvers* open call.
 
