@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Mode for Relay – Concept Prototype by Disha Singh Nath</title>
+<style>
+  :root{
+    --ink:#25201f; --muted:#787159; --line:#eae6d7; --bg:#f8f5ed; --sand:#f1ecda;
+    --accent:#004822; --accent-soft:#edf2cd; --lime:#d5e27b; --lime-dark:#c4d651;
+    --good:#327b59; --good-soft:#dff1e5; --warn:#8a5a00; --warn-soft:#fbf0d4; --bad:#cf2637;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 70% -10%,#edf2cd 0%,transparent 60%),#f1ecda;color:var(--ink);
+    height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:20px 28px;gap:48px;flex-wrap:nowrap}
+  .phone-wrap{flex:none;position:relative}
+  .phone-wrap .phone{position:absolute;top:0;left:0;transform-origin:top left}
+  @media (max-width:820px){
+    body{height:auto;min-height:100vh;overflow:auto;flex-wrap:wrap;padding:24px 16px}
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+
+  /* ---------- side panel ---------- */
+  .panel{width:380px;flex:0 1 380px;max-height:100%;overflow-y:auto}
+  .panel::-webkit-scrollbar{display:none}
+  .panel .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  .panel h1{font-size:34px;line-height:1;margin:8px 0 10px;letter-spacing:-.01em;text-transform:uppercase;font-weight:800;font-stretch:condensed;color:var(--accent);font-family:"Arial Narrow","Roboto Condensed","Helvetica Neue",sans-serif}
+  .panel p.lead{color:var(--muted);font-size:14px;line-height:1.45}
+  .steps{list-style:none;margin:16px 0 14px;display:flex;flex-direction:column;gap:2px}
+  .steps li button{width:100%;text-align:left;display:flex;gap:12px;align-items:flex-start;padding:8px 12px;border-radius:12px;transition:background .15s}
+  .steps li button:hover{background:rgba(255,255,255,.6)}
+  .steps li.active button{background:#fff;box-shadow:0 1px 3px rgba(37,32,31,.08)}
+  .steps .num{flex:none;width:24px;height:24px;border-radius:50%;background:#e4dfcc;color:#4c4a3d;font-size:12px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+  .steps li.active .num{background:var(--accent);color:#fff}
+  .steps li.done .num{background:var(--lime);color:var(--accent)}
+  .steps .t{font-size:14px;font-weight:600}
+  .steps .d{font-size:13px;color:var(--muted);line-height:1.4;margin-top:2px;display:none}
+  .steps li.active .d{display:block}
+  .nav{display:flex;gap:8px;align-items:center}
+  .nav button{padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;background:#fcfbf8;box-shadow:0 1px 3px rgba(37,32,31,.1)}
+  .nav button.primary{background:var(--accent);color:#fff}
+  .nav .hint{font-size:12px;color:var(--muted);margin-left:6px}
+  .foot{margin-top:14px;font-size:12px;color:var(--muted);line-height:1.5}
+
+  /* ---------- phone ---------- */
+  .phone{width:390px;height:844px;border-radius:58px;background:#0b0b0d;padding:13px;flex:none;
+    box-shadow:0 40px 80px -20px rgba(37,32,31,.45),0 0 0 2px #2a2a2e inset;position:relative}
+  .screen{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:#fff}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:50}
+  .status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:4px 30px 0 36px;font-size:15px;font-weight:600;z-index:40;pointer-events:none}
+  .status .icons{display:flex;gap:6px;align-items:center}
+  .status.light{color:#fff}
+  .bat{width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;position:relative;opacity:.9}
+  .bat:after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1.5px}
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111;z-index:40;pointer-events:none}
+  .homebar.light{background:#fff}
+
+  .view{position:absolute;inset:0;display:none;flex-direction:column;animation:fade .28s ease}
+  .view.on{display:flex}
+  @keyframes fade{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+  /* ---------- home screen ---------- */
+  .home{background:linear-gradient(160deg,#3b4f8f 0%,#6a5da8 45%,#d28a7c 100%);padding:70px 22px 0}
+  .widget{background:rgba(255,255,255,.22);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:22px;padding:14px 16px;color:#fff;margin:0 4px 22px}
+  .widget .w1{font-size:12px;opacity:.85;font-weight:600}
+  .widget .w2{font-size:20px;font-weight:700;margin-top:2px}
+  .widget .w3{font-size:12px;opacity:.85;margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 0;justify-items:center}
+  .app{display:flex;flex-direction:column;align-items:center;gap:6px;width:72px}
+  .app .ic{width:60px;height:60px;border-radius:15px;display:grid;place-items:center;font-size:26px;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  .app span{font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3);white-space:nowrap}
+  .app.hot{animation:pulse 1.8s infinite}
+  .app.hot .ic{outline:3px solid rgba(255,255,255,.9);outline-offset:3px}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  .tapme{position:absolute;background:#fff;color:var(--ink);font-size:12px;font-weight:600;padding:7px 11px;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.2);white-space:nowrap}
+  .tapme:after{content:"";position:absolute;width:10px;height:10px;background:#fff;transform:rotate(45deg)}
+  .dock{position:absolute;left:12px;right:12px;bottom:22px;height:92px;border-radius:32px;background:rgba(255,255,255,.25);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:flex;justify-content:space-around;align-items:center}
+  .dock .ic{width:60px;height:60px;border-radius:15px;display:grid;place-items:center;font-size:26px}
+
+  /* ---------- camera ---------- */
+  .cam{background:#000;color:#fff}
+  .cam-top{padding:62px 20px 10px;display:flex;justify-content:space-between;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px}
+  .chip.dark{background:rgba(255,255,255,.14)}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:#d5e27b}
+  .finder{flex:1;margin:6px 0;position:relative;background:radial-gradient(ellipse at 50% 60%,#4a3f35 0%,#1d1915 75%);overflow:hidden}
+  .table-grain{position:absolute;inset:0;background:repeating-linear-gradient(95deg,rgba(255,255,255,.025) 0 6px,transparent 6px 14px)}
+  .receipt{position:absolute;left:50%;top:50%;width:190px;transform:translate(-50%,-50%) rotate(-3deg);background:#fbfaf6;color:#222;
+    font-family:"Courier New",monospace;font-size:10.5px;line-height:1.55;padding:16px 14px 22px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .receipt:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:linear-gradient(-45deg,transparent 4px,#fbfaf6 0) 0 0/8px 8px,linear-gradient(45deg,transparent 4px,#fbfaf6 0) 0 0/8px 8px}
+  .receipt .c{text-align:center}
+  .receipt .row{display:flex;justify-content:space-between}
+  .receipt hr{border:none;border-top:1px dashed #999;margin:6px 0}
+  .brackets{position:absolute;left:50%;top:50%;width:236px;height:330px;transform:translate(-50%,-50%)}
+  .brackets i{position:absolute;width:30px;height:30px;border:3px solid #ffd60a}
+  .brackets i:nth-child(1){top:0;left:0;border-right:none;border-bottom:none;border-radius:8px 0 0 0}
+  .brackets i:nth-child(2){top:0;right:0;border-left:none;border-bottom:none;border-radius:0 8px 0 0}
+  .brackets i:nth-child(3){bottom:0;left:0;border-right:none;border-top:none;border-radius:0 0 0 8px}
+  .brackets i:nth-child(4){bottom:0;right:0;border-left:none;border-top:none;border-radius:0 0 8px 0}
+  .detected{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);font-size:12px;padding:6px 12px;border-radius:999px;white-space:nowrap}
+  .cam-bottom{height:150px;display:flex;align-items:center;justify-content:space-around;padding-bottom:20px}
+  .shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center}
+  .shutter:before{content:"";width:60px;height:60px;border-radius:50%;background:#fff;transition:transform .1s}
+  .shutter:active:before{transform:scale(.9)}
+  .shutter.hot{animation:pulse 1.6s infinite}
+  .thumb{width:44px;height:44px;border-radius:10px;background:#333}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:60}
+  .flash.go{animation:flash .45s ease}
+  @keyframes flash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+
+  /* ---------- generic app chrome ---------- */
+  .app-view{background:var(--bg)}
+  .appbar{padding:58px 18px 12px;background:#fcfbf8;border-bottom:1px solid var(--line)}
+  .appbar .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;color:var(--accent);letter-spacing:-.01em}
+  .logo{width:26px;height:26px;border-radius:8px;background:var(--accent);color:var(--lime);display:grid;place-items:center;font-size:13px;font-weight:800}
+  .appbar h2{font-size:25px;letter-spacing:-.02em;margin-top:10px;font-weight:800}
+  .appbar .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .back{font-size:15px;color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:4px}
+  .scroll{flex:1;overflow-y:auto;padding:14px 14px 100px}
+  .scroll::-webkit-scrollbar{display:none}
+  .card{background:#fcfbf8;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(37,32,31,.05)}
+  .card h3{font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+  .pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .pill.good{background:var(--good-soft);color:var(--good)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.blue{background:var(--accent-soft);color:var(--accent)}
+  .pill.grey{background:var(--sand);color:var(--sand-ink,#4c4a3d)}
+  .tx{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .tx:first-of-type{border-top:none}
+  .tx .ico{width:36px;height:36px;border-radius:10px;background:var(--sand);display:grid;place-items:center;font-size:17px;flex:none}
+  .tx .mid{flex:1;min-width:0}
+  .tx .n{font-size:14px;font-weight:600}
+  .tx .m{font-size:12px;color:var(--muted);margin-top:2px}
+  .tx .amt{font-size:14px;font-weight:700;text-align:right}
+  .tx .amt .pill{display:inline-block;margin-top:4px}
+  .tx.new{animation:hl 2.2s ease}
+  @keyframes hl{0%,40%{background:#fffbe6}100%{background:transparent}}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border-radius:999px;font-size:15px;font-weight:700}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.dark{background:var(--accent);color:#fff}
+  .btn.lime{background:var(--lime);color:var(--accent)}
+  .btn.ghost{background:#fcfbf8;color:var(--ink);border:1px solid var(--line)}
+  .btn.hot{animation:pulse 1.8s infinite}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .big{font-size:30px;font-weight:800;letter-spacing:-.02em}
+  .kv{display:flex;justify-content:space-between;font-size:14px;padding:6px 0}
+  .kv b{font-weight:700}
+  .banner{background:var(--accent);color:#fff;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:12px}
+  .banner .live{width:10px;height:10px;border-radius:50%;background:#d5e27b;box-shadow:0 0 0 4px rgba(213,226,123,.3);flex:none}
+  .banner .bt{font-size:14px;font-weight:700}
+  .banner .bs{font-size:12px;opacity:.75;margin-top:2px}
+  .tabbar{position:absolute;left:0;right:0;bottom:0;height:84px;background:rgba(252,251,248,.97);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-top:10px;font-size:10px;color:var(--muted)}
+  .tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .tabbar div.on{color:var(--accent);font-weight:700}
+  .tabbar .ti{font-size:20px}
+
+  /* sheet */
+  .sheet-wrap{position:absolute;inset:0;background:rgba(37,32,31,.35);display:none;align-items:flex-end;z-index:30}
+  .sheet-wrap.on{display:flex;animation:fade .2s}
+  .sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:10px 18px 34px}
+  .grab{width:36px;height:5px;border-radius:3px;background:#d5d9e0;margin:0 auto 12px}
+  .sheet h4{font-size:18px;margin-bottom:12px}
+  .field{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .field label{display:block;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .field .v{font-size:15px;font-weight:600;margin-top:2px}
+  .seg{display:flex;background:var(--sand);border-radius:10px;padding:3px;margin-bottom:12px}
+  .seg button{flex:1;padding:8px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+  /* scanning */
+  .scan{background:#000;color:#fff;align-items:center;justify-content:center;gap:16px}
+  .spinner{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* review */
+  .review{background:#000;color:#fff;padding:62px 16px 30px}
+  .review .shot{height:300px;border-radius:18px;background:radial-gradient(ellipse at 50% 60%,#4a3f35 0%,#1d1915 75%);position:relative;overflow:hidden;margin-bottom:14px}
+  .review .shot .receipt{width:150px;font-size:8.5px;padding:12px 10px 16px}
+  .review .card{background:#1c1c1f;color:#fff}
+  .review .field{border-color:#333}
+  .review .field label{color:#9aa0aa}
+  .ok{display:flex;align-items:center;gap:8px;color:#d5e27b;font-weight:700;font-size:14px;margin-bottom:10px}
+
+  /* lock screen */
+  .lock{background:linear-gradient(160deg,#20263d 0%,#3b3361 55%,#7a4f6b 100%);color:#fff;align-items:center;padding-top:96px}
+  .lock .date{font-size:17px;font-weight:600;opacity:.9}
+  .lock .time{font-size:88px;font-weight:700;letter-spacing:-.03em;line-height:1;margin-top:2px}
+  .notif{margin-top:auto;margin-bottom:120px;width:calc(100% - 24px);background:rgba(255,255,255,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink);border-radius:22px;padding:13px 14px;display:flex;gap:11px;text-align:left;animation:drop .5s ease}
+  @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+  .notif .logo{width:38px;height:38px;border-radius:10px;font-size:17px;flex:none}
+  .notif .nt{font-size:14px;font-weight:700;display:flex;justify-content:space-between}
+  .notif .nt span{font-weight:400;color:var(--muted);font-size:12px}
+  .notif .nb{font-size:14px;margin-top:2px;line-height:1.35}
+
+  /* scorecard */
+  .bar{height:10px;border-radius:5px;background:var(--sand);overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;border-radius:5px}
+  .cmp{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px}
+  .cmp .lab{width:112px;flex:none}
+  .cmp .track{flex:1;height:22px;position:relative}
+  .cmp .zero{position:absolute;left:30%;top:0;bottom:0;width:1px;background:#c9ced6}
+  .cmp .b{position:absolute;top:4px;height:14px;border-radius:4px}
+  .cmp .val{width:62px;text-align:right;font-weight:700;flex:none}
+  .connect{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+  .connect .ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:none}
+  .connect .cn{flex:1;font-weight:700;font-size:15px}
+  .connect .cs{font-size:12px;color:var(--muted);font-weight:400}
+  .note{font-size:12px;color:var(--muted);line-height:1.45}
+  .disclaim{position:absolute;bottom:92px;left:0;right:0;text-align:center;font-size:10px;color:#9aa1ad}
+</style>
+</head>
+<body>
+
+<section class="panel">
+  <div class="eyebrow">Concept prototype</div>
+  <h1>Event Mode for Relay</h1>
+  <p class="lead">For self-made sellers at markets and pop-ups: capture every event cost in a tap, then see whether the event actually paid off. Click through on the phone, or use the steps below.</p>
+  <ol class="steps" id="steps"></ol>
+  <div class="nav">
+    <button id="prev">← Back</button>
+    <button id="next" class="primary">Next →</button>
+    <span class="hint">or use ← → keys</span>
+  </div>
+  <p class="foot">Built by Disha Singh Nath for Relay's Open Call. This is a concept, not an official Relay product, and every number in it is sample data.</p>
+</section>
+
+<div class="phone-wrap" id="phoneWrap"><div class="phone" id="phone">
+  <div class="screen" id="screen">
+    <div class="island"></div>
+    <div class="status" id="status"><span id="clock">9:41</span><span class="icons">▂▄▆ <span style="font-size:13px">5G</span> <span class="bat"></span></span></div>
+    <div class="flash" id="flash"></div>
+
+    <!-- 0 HOME -->
+    <div class="view home" data-v="home">
+      <div class="widget">
+        <div class="w1">EVENT MODE · LIVE</div>
+        <div class="w2">Holiday Makers Market</div>
+        <div class="w3">Sat, Dec 6 · 3 expenses so far</div>
+      </div>
+      <div class="grid">
+        <div class="app"><div class="ic" style="background:#34c759">💬</div><span>Messages</span></div>
+        <div class="app"><div class="ic" style="background:#fff;color:#e33">▦</div><span>Calendar</span></div>
+        <div class="app"><div class="ic" style="background:linear-gradient(#5ac8fa,#007aff)">☁︎</div><span>Weather</span></div>
+        <div class="app"><div class="ic" style="background:#8e8e93">⚙︎</div><span>Settings</span></div>
+        <div class="app"><div class="ic" style="background:#ff9500">♫</div><span>Music</span></div>
+        <div class="app"><div class="ic" style="background:#5856d6">🗺</div><span>Maps</span></div>
+        <div class="app"><div class="ic" style="background:#111">🛍</div><span>POS</span></div>
+        <div class="app"><div class="ic" style="background:#004822;color:#d5e27b;font-weight:800;font-size:24px">R</div><span>Relay</span></div>
+        <button class="app hot" id="shortcut" style="position:relative">
+          <div class="ic" style="background:linear-gradient(135deg,#0a6b37,#004822);color:#d5e27b">📸</div><span>Snap to Event</span>
+        </button>
+      </div>
+      <div class="tapme" style="left:118px;top:452px">Tap the shortcut</div>
+      <div class="dock">
+        <div class="ic" style="background:#34c759">📞</div>
+        <div class="ic" style="background:#fff">🧭</div>
+        <div class="ic" style="background:#007aff">✉︎</div>
+        <div class="ic" style="background:#222">📷</div>
+      </div>
+    </div>
+
+    <!-- 1 CAMERA -->
+    <div class="view cam" data-v="camera">
+      <div class="cam-top">
+        <button class="chip dark" data-go="home">✕</button>
+        <span class="chip dark"><span class="dot"></span>Holiday Makers Market</span>
+        <span class="chip dark">⚡︎</span>
+      </div>
+      <div class="finder">
+        <div class="table-grain"></div>
+        <div class="receipt">
+          <div class="c"><b>CAFÉ SOLEIL</b><br>12 King St N<br>Dec 06 · 12:48 PM</div><hr>
+          <div class="row"><span>Turkey panini</span><span>11.50</span></div>
+          <div class="row"><span>Iced latte</span><span>3.25</span></div><hr>
+          <div class="row"><span>Subtotal</span><span>14.75</span></div>
+          <div class="row"><span>HST 13%</span><span>2.00</span></div>
+          <div class="row"><b>TOTAL</b><b>$16.75</b></div><hr>
+          <div class="c">VISA ****0000<br>THANK YOU!</div>
+        </div>
+        <div class="brackets"><i></i><i></i><i></i><i></i></div>
+        <div class="detected">Receipt detected. Hold steady.</div>
+      </div>
+      <div class="cam-bottom">
+        <div class="thumb"></div>
+        <button class="shutter hot" id="shutter" aria-label="Take photo"></button>
+        <div style="width:44px;font-size:12px;text-align:center;opacity:.7">Receipt</div>
+      </div>
+    </div>
+
+    <!-- 2 SCANNING -->
+    <div class="view scan" data-v="scan">
+      <div class="spinner"></div>
+      <div style="font-size:15px;font-weight:600">Reading receipt…</div>
+      <div style="font-size:12px;opacity:.6">Merchant, total, tax, date</div>
+    </div>
+
+    <!-- 3 REVIEW -->
+    <div class="view review" data-v="review">
+      <div class="shot"><div class="receipt" style="transform:translate(-50%,-50%) rotate(0)">
+        <div class="c"><b>CAFÉ SOLEIL</b><br>Dec 06 · 12:48 PM</div><hr>
+        <div class="row"><span>Turkey panini</span><span>11.50</span></div>
+        <div class="row"><span>Iced latte</span><span>3.25</span></div><hr>
+        <div class="row"><b>TOTAL</b><b>$16.75</b></div>
+      </div></div>
+      <div class="card">
+        <div class="ok">✓ Saved to Holiday Makers Market</div>
+        <div class="row2">
+          <div class="field"><label>Merchant</label><div class="v">Café Soleil</div></div>
+          <div class="field"><label>Total</label><div class="v">$16.75</div></div>
+          <div class="field"><label>Category</label><div class="v">Meals</div></div>
+          <div class="field"><label>Paid with</label><div class="v">Personal card</div></div>
+        </div>
+        <div class="note" style="color:#9aa0aa;margin-bottom:12px">Not on a Relay card, so it's logged as an out-of-pocket expense to reimburse.</div>
+        <button class="btn lime hot" data-go="event">Open in Relay</button>
+        <button class="btn" style="color:#9aa0aa;margin-top:4px" data-go="camera">Snap another</button>
+      </div>
+    </div>
+
+    <!-- 4 EVENT -->
+    <div class="view app-view" data-v="event">
+      <div class="appbar">
+        <div class="brand"><span class="logo">R</span>Relay <span class="pill blue" style="margin-left:auto">Event Mode</span></div>
+        <h2>Holiday Makers Market</h2>
+        <div class="sub">Sat, Dec 6 · 8:00 AM – 5:00 PM · Kitchener</div>
+      </div>
+      <div class="scroll">
+        <div class="banner"><span class="live"></span><div><div class="bt">Event is live</div><div class="bs">Relay card spending is tagged to this event automatically</div></div></div>
+        <div class="row2" style="margin-bottom:12px">
+          <div class="card" style="margin:0"><h3>Spent so far</h3><div class="big" id="spent">$184.19</div></div>
+          <div class="card" style="margin:0"><h3>Receipts</h3><div class="big" id="rcpt">2/4</div></div>
+        </div>
+        <div class="card" id="txlist">
+          <h3>Event expenses</h3>
+          <div class="tx new"><div class="ico">☕️</div><div class="mid"><div class="n">Café Soleil</div><div class="m">Meals · Personal card · just now</div></div><div class="amt">$16.75<br><span class="pill good">Receipt ✓</span></div></div>
+          <div class="tx"><div class="ico">🛒</div><div class="mid"><div class="n">Dollar store</div><div class="m">Supplies · Relay card · auto-tagged</div></div><div class="amt">$9.04<br><span class="pill warn">Needs receipt</span></div></div>
+          <div class="tx"><div class="ico">⛽️</div><div class="mid"><div class="n">Gas station</div><div class="m">Travel · Relay card · auto-tagged</div></div><div class="amt">$38.40<br><span class="pill warn">Needs receipt</span></div></div>
+          <div class="tx"><div class="ico">🎪</div><div class="mid"><div class="n">Booth fee</div><div class="m">Booth fees · Relay card · auto-tagged</div></div><div class="amt">$120.00<br><span class="pill good">Receipt ✓</span></div></div>
+        </div>
+        <div class="row2">
+          <button class="btn ghost hot" id="addMileage">🚗 Add mileage</button>
+          <button class="btn ghost" id="addCash">💵 Add cash</button>
+        </div>
+        <p class="note" style="margin-top:12px;text-align:center">Tip: try both buttons. Relay can't see this spending, so the owner adds it in a few taps.</p>
+      </div>
+      <div class="tabbar"><div><span class="ti">⌂</span>Home</div><div class="on"><span class="ti">★</span>Events</div><div><span class="ti">⇄</span>Payments</div><div><span class="ti">☰</span>More</div></div>
+
+      <div class="sheet-wrap" id="sheetMileage">
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Add mileage</h4>
+          <div class="seg"><button class="on">Round trip</button><button>One way</button></div>
+          <div class="field"><label>From</label><div class="v">Home · Waterloo</div></div>
+          <div class="field"><label>To</label><div class="v">Holiday Makers Market · Kitchener</div></div>
+          <div class="row2">
+            <div class="field"><label>Distance</label><div class="v">64 km</div></div>
+            <div class="field"><label>Amount</label><div class="v">$44.80</div></div>
+          </div>
+          <p class="note" style="margin-bottom:12px">Uses the per-km rate the owner sets in Settings ($0.70 in this sample). No receipt needed; a trip log is kept for tax time.</p>
+          <button class="btn primary" id="saveMileage">Add to event</button>
+        </div>
+      </div>
+      <div class="sheet-wrap" id="sheetCash">
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Add cash expense</h4>
+          <div class="row2">
+            <div class="field"><label>Amount</label><div class="v">$8.00</div></div>
+            <div class="field"><label>Category</label><div class="v">Parking</div></div>
+          </div>
+          <div class="field"><label>Note</label><div class="v">Lot behind the hall, paid at machine</div></div>
+          <p class="note" style="margin-bottom:12px">No receipt? It's saved with a note and flagged, so nothing gets forgotten.</p>
+          <button class="btn primary" id="saveCash">Add to event</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 LOCK / NOTIFICATION -->
+    <div class="view lock" data-v="lock">
+      <div class="date">Saturday, December 6</div>
+      <div class="time">6:12</div>
+      <button class="notif" data-go="recap">
+        <span class="logo">R</span>
+        <span style="flex:1">
+          <span class="nt">Relay <span>now</span></span>
+          <span class="nb" style="display:block"><b>Holiday Makers Market wrapped up.</b> 2 expenses still need a receipt, and today's sales are ready to compare. Tap to finish in 1 minute.</span>
+        </span>
+      </button>
+    </div>
+
+    <!-- 6 RECAP -->
+    <div class="view app-view" data-v="recap">
+      <div class="appbar">
+        <button class="back" data-go="event">‹ Event</button>
+        <h2>End-of-day recap</h2>
+        <div class="sub">Holiday Makers Market · Sat, Dec 6</div>
+      </div>
+      <div class="scroll">
+        <div class="card">
+          <h3>Finish these receipts</h3>
+          <div class="tx" id="r1"><div class="ico">⛽️</div><div class="mid"><div class="n">Gas station · $38.40</div><div class="m">Snap it, or forward the email receipt</div></div><button class="pill blue snap" style="padding:7px 10px">📸 Snap</button></div>
+          <div class="tx" id="r2"><div class="ico">🛒</div><div class="mid"><div class="n">Dollar store · $9.04</div><div class="m">Snap it, or forward the email receipt</div></div><button class="pill blue snap" style="padding:7px 10px">📸 Snap</button></div>
+        </div>
+        <div class="card">
+          <h3>Bring in today's sales</h3>
+          <div class="connect"><div class="ico" style="background:#e9f7e1">🛍</div><div class="cn">Shopify POS<div class="cs">Location: Market booth · Dec 6</div></div><span class="pill good">Connected</span></div>
+          <div class="connect"><div class="ico" style="background:#eef0f3">▢</div><div class="cn">Square<div class="cs">Not connected</div></div><span class="pill grey">Connect</span></div>
+          <div class="kv"><span>Orders at the booth</span><b>31</b></div>
+          <div class="kv"><span>Sales (before tax)</span><b>$642.00</b></div>
+          <div class="kv"><span>Cost of goods sold (from Shopify)</span><b>$214.30</b></div>
+        </div>
+        <button class="btn lime hot" data-go="score">See event scorecard</button>
+      </div>
+    </div>
+
+    <!-- 7 SCORECARD -->
+    <div class="view app-view" data-v="score">
+      <div class="appbar">
+        <button class="back" data-go="recap">‹ Recap</button>
+        <h2>Was it worth it?</h2>
+        <div class="sub">Holiday Makers Market · Sat, Dec 6</div>
+      </div>
+      <div class="scroll">
+        <div class="card" style="background:var(--accent)">
+          <h3 style="color:#cfe0a0">Event profit</h3>
+          <div class="big" style="color:var(--lime);font-size:38px">+$190.71</div>
+          <div class="note" style="color:#dce7c4;margin-top:4px">$642.00 sales − $214.30 product cost − $236.99 event costs</div>
+        </div>
+        <div class="card">
+          <h3>Where the $236.99 went</h3>
+          <div class="kv"><span>Booth fee</span><b>$120.00</b></div><div class="bar"><i style="width:50.6%;background:#004822"></i></div>
+          <div class="kv" style="margin-top:6px"><span>Mileage + gas</span><b>$83.20</b></div><div class="bar"><i style="width:35.1%;background:#327b59"></i></div>
+          <div class="kv" style="margin-top:6px"><span>Meals</span><b>$16.75</b></div><div class="bar"><i style="width:7.1%;background:#9cceab"></i></div>
+          <div class="kv" style="margin-top:6px"><span>Supplies + parking</span><b>$17.04</b></div><div class="bar"><i style="width:7.2%;background:#d5e27b"></i></div>
+        </div>
+        <div class="card">
+          <h3>Compared with your last events</h3>
+          <div class="cmp"><span class="lab">Holiday Makers<br><span class="note">Dec 6</span></span><span class="track"><span class="zero"></span><span class="b" style="left:30%;width:62%;background:var(--good)"></span></span><span class="val" style="color:var(--good)">+$191</span></div>
+          <div class="cmp"><span class="lab">Fall Craft Fair<br><span class="note">Oct 18</span></span><span class="track"><span class="zero"></span><span class="b" style="left:30%;width:27%;background:var(--good)"></span></span><span class="val" style="color:var(--good)">+$84</span></div>
+          <div class="cmp"><span class="lab">Pet Expo<br><span class="note">Sep 21</span></span><span class="track"><span class="zero"></span><span class="b" style="left:16.5%;width:13.5%;background:var(--bad)"></span></span><span class="val" style="color:var(--bad)">−$42</span></div>
+          <p class="note" style="margin-top:6px">Pet Expo lost money once its $260 booth fee was counted. Worth skipping next year, or negotiating the fee.</p>
+        </div>
+        <button class="btn dark" data-go="tax">See year-end tax summary</button>
+      </div>
+    </div>
+
+    <!-- 8 TAX -->
+    <div class="view app-view" data-v="tax">
+      <div class="appbar">
+        <button class="back" data-go="score">‹ Scorecard</button>
+        <h2>2026 event expenses</h2>
+        <div class="sub">8 events · ready for your accountant</div>
+      </div>
+      <div class="scroll">
+        <div class="row2" style="margin-bottom:12px">
+          <div class="card" style="margin:0"><h3>Total</h3><div class="big">$1,660</div></div>
+          <div class="card" style="margin:0"><h3>Receipts</h3><div class="big">47/49</div><div class="note">2 logged with notes</div></div>
+        </div>
+        <div class="card">
+          <h3>By category</h3>
+          <div class="kv"><span>Booth fees</span><b>$960.00</b></div>
+          <div class="kv"><span>Mileage + travel</span><b>$412.00</b></div>
+          <div class="kv"><span>Meals</span><b>$138.00</b></div>
+          <div class="kv"><span>Supplies</span><b>$96.00</b></div>
+          <div class="kv"><span>Parking</span><b>$54.00</b></div>
+        </div>
+        <div class="card">
+          <h3>Send it</h3>
+          <button class="btn primary" style="margin-bottom:8px">Sync to QuickBooks / Xero</button>
+          <button class="btn ghost">Export PDF + receipts (ZIP)</button>
+          <p class="note" style="margin-top:10px">Keeps clean records and proof. It doesn't give tax advice; deduction rules differ between Canada and the US.</p>
+        </div>
+        <button class="btn ghost" data-go="home">↺ Start over</button>
+      </div>
+    </div>
+
+    <div class="homebar" id="homebar"></div>
+  </div>
+</div></div>
+
+<script>
+const STEPS = [
+  {v:"home",   t:"The shortcut",          d:"Event Mode is live for today's market. A home-screen shortcut opens straight to the camera, with no app to dig through and no camera roll."},
+  {v:"camera", t:"Snap the receipt",      d:"The camera already knows which event you're at. One tap and the receipt is filed, even mid-rush with customers waiting."},
+  {v:"review", t:"Filed instantly",       d:"Relay reads the merchant, total and tax. A personal-card purchase is logged as out-of-pocket so it can be claimed or reimbursed."},
+  {v:"event",  t:"The event, in Relay",   d:"Relay card spending during the event is tagged automatically. The owner adds only what Relay can't see: mileage and cash."},
+  {v:"lock",   t:"Nudge after the rush",  d:"No interruptions during selling. When the event ends, one notification asks for the missing receipts."},
+  {v:"recap",  t:"End-of-day recap",      d:"Finish missing receipts and pull in the day's sales and product costs from Shopify POS (or Square)."},
+  {v:"score",  t:"Was it worth it?",      d:"True event profit after product and event costs, compared with past events, so the owner knows which markets to go back to."},
+  {v:"tax",    t:"Tax-ready by default",  d:"Every event expense for the year, by category, with receipts attached, ready to sync or send to an accountant."}
+];
+const DARK = new Set(["home","camera","scan","review","lock"]);
+let cur = 0, mileageAdded=false, cashAdded=false;
+
+const stepsEl = document.getElementById("steps");
+STEPS.forEach((s,i)=>{
+  const li=document.createElement("li");
+  li.innerHTML=`<button><span class="num">${i+1}</span><span><div class="t">${s.t}</div><div class="d">${s.d}</div></span></button>`;
+  li.querySelector("button").onclick=()=>show(s.v);
+  stepsEl.appendChild(li);
+});
+
+function show(v){
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.dataset.v===v));
+  const i = STEPS.findIndex(s=>s.v===v);
+  if(i>=0) cur=i;
+  [...stepsEl.children].forEach((li,j)=>{li.classList.toggle("active",j===cur);li.classList.toggle("done",j<cur);});
+  const dark = DARK.has(v);
+  document.getElementById("status").classList.toggle("light",dark);
+  document.getElementById("homebar").classList.toggle("light",dark);
+  document.getElementById("clock").textContent = v==="lock" ? "" : (["recap","score","tax"].includes(v) ? "6:13" : (v==="home"||v==="camera"||v==="scan"||v==="review"?"12:49":"12:50"));
+  document.querySelectorAll(".sheet-wrap").forEach(s=>s.classList.remove("on"));
+  if(v==="home") resetDemo();
+}
+function resetDemo(){
+  mileageAdded=false;cashAdded=false;
+  document.querySelectorAll(".tx.added").forEach(e=>e.remove());
+  updateTotals();
+  document.querySelectorAll("#recap .snap").forEach(b=>{b.className="pill blue snap";b.textContent="📸 Snap";});
+}
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go)));
+document.getElementById("shortcut").onclick=()=>show("camera");
+document.getElementById("shutter").onclick=()=>{
+  const f=document.getElementById("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+  setTimeout(()=>show("scan"),250);
+  setTimeout(()=>show("review"),1300);
+};
+
+function updateTotals(){
+  let total=184.19 + (mileageAdded?44.80:0) + (cashAdded?8:0);
+  document.getElementById("spent").textContent="$"+total.toFixed(2);
+}
+function addTx(icon,name,meta,amt,pill){
+  const list=document.getElementById("txlist");
+  const d=document.createElement("div");d.className="tx new added";
+  d.innerHTML=`<div class="ico">${icon}</div><div class="mid"><div class="n">${name}</div><div class="m">${meta}</div></div><div class="amt">${amt}<br>${pill}</div>`;
+  list.querySelector("h3").after(d);
+}
+document.getElementById("addMileage").onclick=()=>document.getElementById("sheetMileage").classList.add("on");
+document.getElementById("addCash").onclick=()=>document.getElementById("sheetCash").classList.add("on");
+document.querySelectorAll(".sheet-wrap").forEach(w=>w.addEventListener("click",e=>{if(e.target===w)w.classList.remove("on")}));
+document.getElementById("saveMileage").onclick=()=>{
+  if(!mileageAdded){addTx("🚗","Mileage · 64 km round trip","Travel · logged by owner","$44.80",'<span class="pill grey">Trip log</span>');mileageAdded=true;updateTotals();}
+  document.getElementById("sheetMileage").classList.remove("on");maybeEndDay();
+};
+document.getElementById("saveCash").onclick=()=>{
+  if(!cashAdded){addTx("💵","Parking (cash)","Parking · note added","$8.00",'<span class="pill grey">Note</span>');cashAdded=true;updateTotals();}
+  document.getElementById("sheetCash").classList.remove("on");maybeEndDay();
+};
+function maybeEndDay(){
+  if(mileageAdded&&cashAdded){
+    setTimeout(()=>{ if(STEPS[cur].v==="event") show("lock"); },1400);
+  }
+}
+document.querySelectorAll("#recap .snap").forEach(b=>b.onclick=()=>{
+  b.className="pill good snap";b.textContent="Receipt ✓";
+});
+
+document.getElementById("next").onclick=()=>show(STEPS[Math.min(cur+1,STEPS.length-1)].v);
+document.getElementById("prev").onclick=()=>show(STEPS[Math.max(cur-1,0)].v);
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight")document.getElementById("next").click();
+  if(e.key==="ArrowLeft")document.getElementById("prev").click();
+});
+function fitPhone(){
+  const W=390,H=844,wrap=document.getElementById("phoneWrap"),ph=document.getElementById("phone");
+  const narrow=innerWidth<=820;
+  const s=Math.min(1,(innerHeight-(narrow?48:40))/H, narrow?(innerWidth-32)/W:1);
+  ph.style.transform=`scale(${s})`;
+  wrap.style.width=W*s+"px";wrap.style.height=H*s+"px";
+}
+addEventListener("resize",fitPhone);fitPhone();
+show("home");
+</script>
+</body>
+</html>
